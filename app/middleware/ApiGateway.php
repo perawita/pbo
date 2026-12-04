@@ -18,19 +18,34 @@ class ApiGateway
         $this->env = $overrideEnv ?? $this->loadEnvFile($apiRoot . '/.env');
     }
 
+    private function getEnv(string $key, string $default = ''): string
+    {
+        if (array_key_exists($key, $this->env) && $this->env[$key] !== '') {
+            return (string) $this->env[$key];
+        }
+        if (isset($_ENV[$key]) && $_ENV[$key] !== '') {
+            return (string) $_ENV[$key];
+        }
+        if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') {
+            return (string) $_SERVER[$key];
+        }
+        $val = getenv($key);
+        return ($val !== false && $val !== '') ? (string) $val : $default;
+    }
+
     public function handle(Request $request, callable $next): Response
     {
         $requestId = bin2hex(random_bytes(8));
         $method = strtoupper($request->getMethod());
-        $allowedOrigins = $this->env['ALLOWED_ORIGINS'] ?? '*';
+        $allowedOrigins = $this->getEnv('ALLOWED_ORIGINS', '*');
 
         // Handle CORS Preflight
         if ($method === 'OPTIONS') {
             return $this->withHeaders(new Response('', 204), $requestId, $allowedOrigins);
         }
 
-        // Validasi API Key dari api/.env (tanpa database)
-        $requireKey = filter_var($this->env['REQUIRE_API_KEY'] ?? 'true', FILTER_VALIDATE_BOOLEAN);
+        // Validasi API Key dari api/.env atau Vercel Environment Variables
+        $requireKey = filter_var($this->getEnv('REQUIRE_API_KEY', 'true'), FILTER_VALIDATE_BOOLEAN);
         if ($requireKey) {
             $providedKey = $this->extractApiKey($request);
             if ($providedKey === '') {
@@ -107,7 +122,7 @@ class ApiGateway
 
     private function isValidEnvKey(string $providedKey): bool
     {
-        $rawKeys = $this->env['API_KEYS'] ?? ($this->env['API_KEY'] ?? '');
+        $rawKeys = $this->getEnv('API_KEYS', $this->getEnv('API_KEY', ''));
         $keys = array_filter(array_map('trim', explode(',', $rawKeys)));
 
         foreach ($keys as $validKey) {
