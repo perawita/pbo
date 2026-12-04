@@ -1,5 +1,5 @@
 {
-    "name": "pulsadataku/api",
+    "name": "pbo/api",
     "description": "Standalone Laravel-style API for XL Axiata OTP & Token",
     "type": "project",
     "require": {
